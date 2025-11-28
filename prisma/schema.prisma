@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model cpu {
+  name        String   @unique(map: "unique_name") @db.VarChar(255)
+  price       Decimal? @db.Decimal(10, 2)
+  core_count  Int?     @db.UnsignedTinyInt
+  core_clock  Decimal? @db.Decimal(4, 2)
+  boost_clock Decimal? @db.Decimal(4, 2)
+  tdp         Int?     @db.UnsignedSmallInt
+  graphics    String?  @db.VarChar(100)
+  smt         Int?     @db.UnsignedTinyInt
+}
+
+model cpu_socket_compatibility {
+  cpu_id    Int
+  socket_id Int
+  cpus      cpus    @relation(fields: [cpu_id], references: [cpu_id], onDelete: Cascade, onUpdate: NoAction, map: "cpu_socket_compatibility_ibfk_1")
+  sockets   sockets @relation(fields: [socket_id], references: [socket_id], onDelete: Cascade, onUpdate: NoAction, map: "cpu_socket_compatibility_ibfk_2")
+
+  @@id([cpu_id, socket_id])
+  @@index([socket_id], map: "idx_socket")
+}
+
+model cpus {
+  cpu_id                   Int                        @id @default(autoincrement())
+  model_name               String                     @db.VarChar(200)
+  manufacturer_id          Int
+  price                    Decimal?                   @db.Decimal(10, 2)
+  core_count               Int
+  core_clock               Decimal?                   @db.Decimal(4, 2)
+  boost_clock              Decimal?                   @db.Decimal(4, 2)
+  tdp                      Int?
+  graphics_id              Int
+  smt                      Boolean?                   @default(false)
+  cpu_socket_compatibility cpu_socket_compatibility[]
+  manufacturers            manufacturers              @relation(fields: [manufacturer_id], references: [manufacturer_id], onDelete: NoAction, onUpdate: NoAction, map: "cpus_ibfk_1")
+  graphics_types           graphics_types             @relation(fields: [graphics_id], references: [graphics_id], onDelete: NoAction, onUpdate: NoAction, map: "cpus_ibfk_2")
+
+  @@index([graphics_id], map: "graphics_id")
+  @@index([core_count], map: "idx_core_count")
+  @@index([manufacturer_id], map: "idx_manufacturer")
+  @@index([price], map: "idx_price")
+}
+
+model form_factors {
+  form_factor_id           Int                        @id @default(autoincrement())
+  form_factor_name         String                     @unique(map: "form_factor_name") @db.VarChar(50)
+  description              String?                    @db.Text
+  motherboard_form_factors motherboard_form_factors[]
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model gpu {
+  name        String? @db.Text
+  price       Float?
+  chipset     String? @db.Text
+  memory      Int?
+  core_clock  Int?
+  boost_clock String? @db.Text
+  color       String? @db.Text
+  length      Int?
+
+  @@ignore
+}
+
+model graphics_types {
+  graphics_id             Int      @id @default(autoincrement())
+  graphics_name           String   @unique(map: "graphics_name") @db.VarChar(100)
+  has_integrated_graphics Boolean? @default(false)
+  cpus                    cpus[]
+}
+
+model manufacturers {
+  manufacturer_id   Int       @id @default(autoincrement())
+  manufacturer_name String    @unique(map: "manufacturer_name") @db.VarChar(50)
+  cpus              cpus[]
+  sockets           sockets[]
+}
+
+model memory {
+  name               String   @unique(map: "unique_name") @db.VarChar(255)
+  price              Decimal? @db.Decimal(10, 2)
+  speed              String?  @db.VarChar(50)
+  modules            String?  @db.VarChar(50)
+  price_per_gb       Decimal? @db.Decimal(8, 4)
+  color              String?  @db.VarChar(50)
+  first_word_latency Decimal? @db.Decimal(8, 4)
+  cas_latency        String?  @db.VarChar(20)
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model motherboard {
+  name         String   @db.VarChar(255)
+  price        Decimal? @db.Decimal(10, 2)
+  socket       String?  @db.VarChar(50)
+  form_factor  String?  @db.VarChar(50)
+  max_memory   Int?
+  memory_slots Int?     @db.TinyInt
+  color        String?  @db.VarChar(30)
+
+  @@ignore
+}
+
+model motherboard_form_factors {
+  motherboard_id    Int
+  form_factor_id    Int
+  motherboard_names motherboard_names @relation(fields: [motherboard_id], references: [motherboard_id], onDelete: Cascade, onUpdate: NoAction, map: "motherboard_form_factors_ibfk_1")
+  form_factors      form_factors      @relation(fields: [form_factor_id], references: [form_factor_id], onDelete: NoAction, onUpdate: NoAction, map: "motherboard_form_factors_ibfk_2")
+
+  @@id([motherboard_id, form_factor_id])
+  @@index([form_factor_id], map: "idx_form_factor")
+}
+
+model motherboard_memory_specs {
+  motherboard_id    Int
+  max_memory        Int
+  memory_slots      Int
+  motherboard_names motherboard_names @relation(fields: [motherboard_id], references: [motherboard_id], onDelete: Cascade, onUpdate: NoAction, map: "motherboard_memory_specs_ibfk_1")
+
+  @@id([motherboard_id, max_memory, memory_slots])
+}
+
+model motherboard_names {
+  motherboard_id           Int                        @id @default(autoincrement())
+  model_name               String                     @unique(map: "model_name") @db.VarChar(200)
+  motherboard_form_factors motherboard_form_factors[]
+  motherboard_memory_specs motherboard_memory_specs[]
+  motherboard_prices       motherboard_prices[]
+  motherboard_sockets      motherboard_sockets[]
+}
+
+model motherboard_prices {
+  price_id          Int               @id @default(autoincrement())
+  motherboard_id    Int
+  price             Decimal?          @db.Decimal(10, 2)
+  motherboard_names motherboard_names @relation(fields: [motherboard_id], references: [motherboard_id], onDelete: Cascade, onUpdate: NoAction, map: "motherboard_prices_ibfk_1")
+
+  @@unique([motherboard_id, price], map: "unique_motherboard_price")
+  @@index([motherboard_id], map: "idx_motherboard")
+  @@index([price], map: "idx_price")
+}
+
+model motherboard_sockets {
+  motherboard_id    Int
+  socket_id         Int
+  motherboard_names motherboard_names @relation(fields: [motherboard_id], references: [motherboard_id], onDelete: Cascade, onUpdate: NoAction, map: "motherboard_sockets_ibfk_1")
+  sockets           sockets           @relation(fields: [socket_id], references: [socket_id], onDelete: NoAction, onUpdate: NoAction, map: "motherboard_sockets_ibfk_2")
+
+  @@id([motherboard_id, socket_id])
+  @@index([socket_id], map: "idx_socket")
+}
+
+model powersup {
+  name       String   @unique(map: "unique_name") @db.VarChar(255)
+  price      Decimal? @db.Decimal(10, 2)
+  type       String?  @db.VarChar(50)
+  efficiency String?  @db.VarChar(30)
+  wattage    Int?     @db.UnsignedSmallInt
+  modular    String?  @db.VarChar(20)
+  color      String?  @db.VarChar(50)
+}
+
+model sockets {
+  socket_id                Int                        @id @default(autoincrement())
+  socket_name              String                     @unique(map: "socket_name") @db.VarChar(50)
+  manufacturer_id          Int
+  cpu_socket_compatibility cpu_socket_compatibility[]
+  motherboard_sockets      motherboard_sockets[]
+  manufacturers            manufacturers              @relation(fields: [manufacturer_id], references: [manufacturer_id], onDelete: NoAction, onUpdate: NoAction, map: "sockets_ibfk_1")
+
+  @@index([manufacturer_id], map: "idx_manufacturer")
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model storage {
+  name         String? @db.Text
+  price        String? @db.Text
+  capacity     Float?
+  price_per_gb String? @db.Text
+  type         String? @db.Text
+  cache        String? @db.Text
+  form_factor  String? @db.Text
+  interface    String? @db.Text
+
+  @@ignore
+}
